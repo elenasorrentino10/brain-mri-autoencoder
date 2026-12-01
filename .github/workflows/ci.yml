@@ -42,7 +42,7 @@ jobs:
         run: |
           docker run -d --name srv -p 8080:8080 -v "$PWD/runs/ci:/opt/ml/model:ro" brainrecon serve
           for i in $(seq 1 30); do curl -sf localhost:8080/ping && break; sleep 2; done
-          python3 -c "import numpy as np; np.save('v.npy', np.zeros((32,32,4), 'float32'))"
-          curl -sf -H 'Accept: image/png' --data-binary @v.npy localhost:8080/invocations -o out.png
+          docker run --rm -v "$PWD/runs/ci:/w" --entrypoint python brainrecon             -c "import numpy as np; np.save('/w/v.npy', np.zeros((32,32,4), 'float32'))"
+          curl -sf -H 'Accept: image/png' --data-binary @runs/ci/v.npy localhost:8080/invocations -o out.png
           file out.png | grep -q PNG
           docker logs srv | tail -5
