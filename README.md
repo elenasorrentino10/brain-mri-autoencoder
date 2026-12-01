@@ -142,6 +142,22 @@ in Docker on every push.
 - v0.2: train on the ds001506 shape sessions and report the real metrics against the baseline.
 - Mask to visual-cortex voxels; try a ridge-regression baseline.
 
+## References
+
+1. Horikawa, T. & Kamitani, Y. (2017). Generic decoding of seen and imagined objects using
+   hierarchical visual features. *Nature Communications*, 8, 15037.
+   [doi:10.1038/ncomms15037](https://doi.org/10.1038/ncomms15037). Source of the data used in
+   the original team project (OpenNeuro
+   [ds001246](https://doi.org/10.18112/openneuro.ds001246.v1.2.1)).
+2. Shen, G., Horikawa, T., Majima, K. & Kamitani, Y. (2019). Deep image reconstruction from
+   human brain activity. *PLOS Computational Biology*, 15(1), e1006633.
+   [doi:10.1371/journal.pcbi.1006633](https://doi.org/10.1371/journal.pcbi.1006633). Source of
+   the geometric-shape sessions used here (OpenNeuro
+   [ds001506](https://doi.org/10.18112/openneuro.ds001506.v1.3.1)).
+3. Shen, G., Horikawa, T., Majima, K. & Kamitani, Y. (2017). Deep image reconstruction from
+   human brain activity. *bioRxiv* preprint of reference 2.
+   [doi:10.1101/240317](https://doi.org/10.1101/240317).
+
 ## Credits and license
 
 Code: MIT, © 2026 Elena Sorrentino. The network layout follows the team notebook by Stefano
