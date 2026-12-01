@@ -1,0 +1,22 @@
+{
+  "n_train": 320,
+  "n_test": 80,
+  "input_shape": [
+    32,
+    32,
+    16
+  ],
+  "epochs_run": 40,
+  "model": {
+    "mse": 0.008075565099716187,
+    "psnr": 20.928270775291864,
+    "ssim": 0.7965114712715149,
+    "identification": 1.0
+  },
+  "mean_image_baseline": {
+    "mse": 0.03835681453347206,
+    "psnr": 14.161574674028216,
+    "ssim": 0.1740926206111908,
+    "identification": 0.5
+  }
+}

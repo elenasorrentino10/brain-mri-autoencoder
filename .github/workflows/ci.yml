@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest && pip install --no-deps -e .
+      - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t brainrecon .
+      - name: Train on toy data inside the container (SageMaker layout)
+        run: |
+          mkdir -p data/processed runs/ci && chmod 777 runs/ci
+          docker run --rm -v "$PWD/data/processed:/out" --entrypoint brainrecon brainrecon \
+            synthetic --n 80 --slices 4 --out /out/dataset.npz
+          echo '{"epochs": "1", "base_filters": "4"}' > hp.json
+          docker run --rm \
+            -v "$PWD/data/processed:/opt/ml/input/data/train:ro" \
+            -v "$PWD/hp.json:/opt/ml/input/config/hyperparameters.json:ro" \
+            -v "$PWD/runs/ci:/opt/ml/model" \
+            brainrecon train
+          test -f runs/ci/model.keras
+      - name: Serve and call the endpoint
+        run: |
+          docker run -d --name srv -p 8080:8080 -v "$PWD/runs/ci:/opt/ml/model:ro" brainrecon serve
+          for i in $(seq 1 30); do curl -sf localhost:8080/ping && break; sleep 2; done
+          python3 -c "import numpy as np; np.save('v.npy', np.zeros((32,32,4), 'float32'))"
+          curl -sf -H 'Accept: image/png' --data-binary @v.npy localhost:8080/invocations -o out.png
+          file out.png | grep -q PNG
+          docker logs srv | tail -5

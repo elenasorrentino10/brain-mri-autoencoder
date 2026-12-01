@@ -1,0 +1,150 @@
+# brain-mri-autoencoder
+
+[![ci](https://github.com/elenasorrentino10/brain-mri-autoencoder/actions/workflows/ci.yml/badge.svg)](https://github.com/elenasorrentino10/brain-mri-autoencoder/actions/workflows/ci.yml)
+![version](https://img.shields.io/badge/version-v0.1-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+
+**Can a CNN redraw the picture a person was looking at, from a single fMRI scan of their brain?**
+This repo trains an encoder-decoder network with residual connections that maps one fMRI
+volume to a 64×64 RGB image, and packages it in one Docker image that trains and serves
+locally or on Amazon SageMaker.
+
+> **Status: v0.1.** Complete and tested for this version: data pipeline, model, metrics,
+> HTTP server, Docker image and CI. The only results shown below come from a **synthetic**
+> dataset; no result on real fMRI data is claimed yet (see [Limits](#limits)).
+
+![Synthetic demo: images shown (top) and reconstructions (bottom)](docs/synthetic_before_after.png)
+
+*Synthetic demo: images shown (top) and reconstructions from held-out toy "scans" (bottom).*
+
+## Where it comes from
+
+This is the cleaned-up, rewritten version of a group project from the 2023-24 machine
+learning course (UFS14) at ITS Angelo Rizzoli. The team explored the data and designed the
+network in a notebook ([Image-Brain-Reconstuction](THIRD_PARTY_NOTICES.md), Stefano Carobene
+and teammates, MIT), then deployed it with the course's SageMaker template. For this repo:
+
+- the Docker, SageMaker and server code was **rewritten from scratch** (the course template
+  is AGPL-3.0 and is not included), so the whole repo can be MIT;
+- the AWS screenshots, data files and debug code of the class version were left out;
+- the data pipeline was rebuilt: the class version paired scans and images without the
+  haemodynamic delay and scaled fMRI values as if they were pixels (÷255);
+- a real evaluation was added (held-out split by block, baseline, four metrics).
+
+## How it works
+
+```
+fMRI run (4D NIfTI) + events.tsv
+        │  per-voxel z-score within each run
+        │  shift by the haemodynamic delay (default 4 s) and pair each volume
+        │  with the image on screen at that time; rest volumes are dropped
+        ▼
+volume (x, y, slices) ──► encoder: 5 × [conv-BN-conv-BN, max-pool]  (64 → 1024 channels)
+                          decoder: 5 × [conv-BN-conv-BN, up-sample] + 2 skip connections
+                      ──► RGB image (x, y, 3), sigmoid output, MSE loss, Adam
+```
+
+The brain slices are treated as image channels, as in the original project. Height and width
+are zero-padded to a multiple of 32, so the same code handles the original 64×64×50 volumes
+(ds001246) and the 96×96×76 volumes of ds001506.
+
+**Data.** [OpenNeuro ds001506](https://openneuro.org/datasets/ds001506) (Shen et al., 2019,
+CC0) contains sessions where subjects watched 40 geometric shapes (5 shapes × 8 colours). The
+dataset README describes them exactly, so `src/brainrecon/stimuli.py` re-draws them: the whole
+real-data pipeline is reproducible without any licensed image. Natural-image sessions need the
+ImageNet stimuli, which you must obtain yourself; pass their folder with `--stimuli PATH`.
+
+**Evaluation.** Samples from the same stimulus block never sit on both sides of the
+train/test split. On the test set we report:
+
+| metric | meaning |
+| --- | --- |
+| MSE, PSNR | pixel error |
+| SSIM | structural similarity (global, grey-scale) |
+| identification | for each reconstruction, how often it correlates better with its true image than with another test image (0.5 = chance) |
+
+and the same metrics for a **baseline** that always predicts the mean training image.
+
+## Results (synthetic data only)
+
+The toy dataset (`brainrecon synthetic`) builds 400 "scans" of 32×32×16 voxels: each slice is
+a random colour mix of the shape image, shifted and scaled, plus Gaussian noise. It is **much
+easier than real fMRI** and only shows that the pipeline learns and evaluates correctly.
+`brainrecon train --synthetic --epochs 40 --base-filters 16` (CPU, Keras 3 with the JAX
+backend, seed 0; 320 train / 80 test samples):
+
+| | MSE ↓ | PSNR ↑ | SSIM ↑ | identification ↑ |
+| --- | --- | --- | --- | --- |
+| model | 0.0081 | 20.9 dB | 0.80 | 1.00 |
+| mean-image baseline | 0.0384 | 14.2 dB | 0.17 | 0.50 |
+
+Raw numbers: [`docs/synthetic_metrics.json`](docs/synthetic_metrics.json).
+
+## Run it
+
+Python 3.10+ with Keras 3. On Linux or macOS use the TensorFlow backend; on Windows,
+TensorFlow may fail to install unless long paths are enabled, and the JAX backend works too
+(`set KERAS_BACKEND=jax`).
+
+```bash
+pip install -e ".[tensorflow,dev]"      # or ".[jax,dev]"
+pytest -q                                # 20 tests, about a minute on CPU
+
+# 1. synthetic demo, no download
+brainrecon train --synthetic --epochs 40 --base-filters 16 --out runs/synthetic
+
+# 2. real data: geometric-shape sessions of ds001506, subject 01
+brainrecon download --max-runs 2 --events-only          # quick check, a few KB
+brainrecon download                                      # all shape runs, about 3 GB
+brainrecon build-dataset --block-average --out data/processed/dataset.npz
+brainrecon train --data data/processed/dataset.npz --base-filters 32 --out runs/shapes
+```
+
+Each training run writes `model.keras`, `metrics.json`, `history.json` and `before_after.png`.
+`--base-filters 64` gives the original widths (about 47 M parameters on 64×64×50 input: a GPU is advisable).
+
+### Docker (local, no AWS account)
+
+```bash
+docker compose run --rm train        # reads data/processed/dataset.npz, writes runs/compose/
+docker compose up serve              # http://localhost:8080
+curl localhost:8080/ping
+curl -H "Accept: image/png" --data-binary @volume.npy localhost:8080/invocations -o out.png
+```
+
+`/invocations` takes a `.npy` array, one volume `(x, y, z)` or a batch `(n, x, y, z)`, z-scored
+like the training data. It returns `.npy` images, or a PNG of the first one with
+`Accept: image/png`.
+
+### Amazon SageMaker (optional)
+
+The image follows the SageMaker container contract: it runs `train` and `serve`, reads
+`/opt/ml/input/data/train/dataset.npz` and the hyperparameters (`epochs`, `batch_size`,
+`base_filters`, `learning_rate`), and writes the model to `/opt/ml/model`. Push it to your
+own ECR repository and point a SageMaker `Estimator` at it. Credentials stay in your AWS
+configuration and are never needed by this code. The CI runs the same `train` → `serve` flow
+in Docker on every push.
+
+## Limits
+
+- **No real-data result yet.** The pipeline has been tested on synthetic volumes and on the
+  real ds001506 event files, but the network has not been trained on the real fMRI scans
+  in this version, so we do not know how well it works on them.
+- One fMRI volume is a noisy, slow signal. Published methods use many repetitions, selected
+  visual-cortex voxels and pretrained image features. This model sees the whole volume and
+  learns pixels directly, so on real data expect blurry, colour-level reconstructions at best.
+- Models are trained per subject; nothing here transfers across people.
+- The shape images are re-drawn from a text description, not the original files.
+- Educational project. **Not a medical device and not for any clinical use.**
+
+## Roadmap
+
+- v0.2: train on the ds001506 shape sessions and report the real metrics against the baseline.
+- Mask to visual-cortex voxels; try a ridge-regression baseline.
+
+## Credits and license
+
+Code: MIT, © 2026 Elena Sorrentino. The network layout follows the team notebook by Stefano
+Carobene and teammates (MIT). Course: UFS14 machine learning, ITS Angelo Rizzoli, 2023-24. Data:
+OpenNeuro ds001506 and ds001246 (CC0) by the Kamitani Lab. Details in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

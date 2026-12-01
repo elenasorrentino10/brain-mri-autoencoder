@@ -1,0 +1,20 @@
+# Local stand-in for SageMaker: same folders, no AWS account needed.
+#   docker compose run --rm train
+#   docker compose up serve
+services:
+  train:
+    build: .
+    image: brainrecon
+    command: ["train"]
+    volumes:
+      - ./data/processed:/opt/ml/input/data/train:ro
+      - ./runs/compose:/opt/ml/model
+
+  serve:
+    build: .
+    image: brainrecon
+    command: ["serve"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./runs/compose:/opt/ml/model:ro

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brainrecon"
+version = "0.1.0"
+description = "Reconstruct seen images from fMRI volumes with a residual encoder-decoder CNN"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "keras>=3.10,<4",
+    "numpy>=1.26",
+    "nibabel>=5.2",
+    "flask>=3.0",
+    "pillow>=10.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+tensorflow = ["tensorflow-cpu>=2.18"]
+jax = ["jax>=0.4.30"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+brainrecon = "brainrecon.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
