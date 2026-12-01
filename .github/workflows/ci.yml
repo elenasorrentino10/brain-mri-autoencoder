@@ -27,7 +27,8 @@ jobs:
       - run: docker build -t brainrecon .
       - name: Train on toy data inside the container (SageMaker layout)
         run: |
-          mkdir -p data/processed runs/ci && chmod 777 runs/ci
+          # the image runs as uid 1000, the runner as another user: open the folders
+          mkdir -p data/processed runs/ci && chmod 777 data/processed runs/ci
           docker run --rm -v "$PWD/data/processed:/out" --entrypoint brainrecon brainrecon \
             synthetic --n 80 --slices 4 --out /out/dataset.npz
           echo '{"epochs": "1", "base_filters": "4"}' > hp.json

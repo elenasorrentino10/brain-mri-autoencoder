@@ -16,3 +16,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # TensorFlow has no wheels for newer Python yet: move the base image by hand
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
