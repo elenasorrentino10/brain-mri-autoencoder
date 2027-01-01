@@ -49,23 +49,44 @@ def match_image_size(images: np.ndarray, height: int, width: int) -> np.ndarray:
     return np.stack([resize(i) for i in images])
 
 
-def save_figure(true: np.ndarray, pred: np.ndarray, path: Path, n: int = 8) -> None:
+def save_figure(true: np.ndarray, pred: np.ndarray, path: Path, n: int = 8,
+                baseline: np.ndarray | None = None, result: dict | None = None) -> None:
+    """Images seen, reconstructions and (optionally) the mean-image baseline, one column per stimulus.
+
+    With ``result`` (the metrics dict) the title states the SSIM of model and baseline.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
     n = min(n, len(true))
-    fig, axes = plt.subplots(2, n, figsize=(1.6 * n, 3.6))
-    axes = np.atleast_2d(axes).reshape(2, n)
-    for i in range(n):
-        for row, img in enumerate((true[i], pred[i])):
-            axes[row, i].imshow(np.clip(img, 0, 1))
-            axes[row, i].axis("off")
-    axes[0, 0].set_title("seen", loc="left", fontsize=9)
-    axes[1, 0].set_title("reconstructed", loc="left", fontsize=9)
-    fig.tight_layout()
-    fig.savefig(path, dpi=120)
+    rows = [("seen", true), ("reconstructed", pred)]
+    if baseline is not None:
+        rows.append(("mean-image baseline", baseline))
+    titled = result is not None
+    fig, axes = plt.subplots(len(rows), n, figsize=(1.6 * n + 1.4, 1.6 * len(rows) + (0.9 if titled else 0.2)))
+    axes = np.atleast_2d(axes).reshape(len(rows), n)
+    for r, (name, imgs) in enumerate(rows):
+        for i in range(n):
+            axes[r, i].imshow(np.clip(imgs[i], 0, 1))
+            axes[r, i].set_xticks([])
+            axes[r, i].set_yticks([])
+            for side in axes[r, i].spines.values():
+                side.set_visible(False)
+        axes[r, 0].set_ylabel(name.replace(" ", "\n", 1) if len(name) > 14 else name, rotation=0, ha="right",
+                              va="center", fontsize=9.5, color="#1f2328" if r < 2 else "#6e7781")
+    if titled:
+        m, bl = result["model"], result["mean_image_baseline"]
+        fig.suptitle(f"From one held-out toy \"scan\", the network redraws the shape: SSIM {m['ssim']:.2f}, "
+                     f"against {bl['ssim']:.2f} for the mean image", x=0.01, ha="left", fontsize=11.5,
+                     fontweight="bold", color="#1f2328")
+        fig.text(0.01, 0.015, f"Synthetic data only ({result['n_test']} test samples, seed 0), much easier than "
+                 "real fMRI. No result on real brains is claimed.", fontsize=8, color="#6e7781")
+    fig.subplots_adjust(left=0.1, right=0.99, wspace=0.08, hspace=0.08,
+                        top=0.86 if titled else 0.98, bottom=0.08 if titled else 0.02)
+    fig.savefig(path, dpi=120, facecolor="white")
     plt.close(fig)
 
 
@@ -112,5 +133,6 @@ def train(dataset: dict[str, np.ndarray], out_dir: str | Path, epochs: int = 50,
     (out / "history.json").write_text(json.dumps(
         {k: [float(v) for v in vals] for k, vals in history.history.items()}, indent=2))
     order = np.unique(labels[te], return_index=True)[1]  # one example per stimulus
-    save_figure(images[te][order], pred[order], out / "before_after.png")
+    save_figure(images[te][order], pred[order], out / "before_after.png",
+                baseline=baseline[order], result=result)
     return result

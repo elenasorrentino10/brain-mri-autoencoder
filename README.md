@@ -4,18 +4,17 @@
 ![version](https://img.shields.io/badge/version-v0.1-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
-**Can a CNN redraw the picture a person was looking at, from a single fMRI scan of their brain?**
-This repo trains an encoder-decoder network with residual connections that maps one fMRI
-volume to a 64×64 RGB image, and packages it in one Docker image that trains and serves
-locally or on Amazon SageMaker.
+**Trains a CNN to redraw the picture a person was looking at from a single fMRI scan, and packages it in one Docker image that trains and serves locally or on Amazon SageMaker.**
+The network is an encoder-decoder with residual connections that maps one fMRI volume to a
+64×64 RGB image.
 
 > **Status: v0.1.** Complete and tested for this version: data pipeline, model, metrics,
 > HTTP server, Docker image and CI. The only results shown below come from a **synthetic**
 > dataset; no result on real fMRI data is claimed yet (see [Limits](#limits)).
 
-![Synthetic demo: images shown (top) and reconstructions (bottom)](docs/synthetic_before_after.png)
+![From one held-out toy scan the network redraws the shape: SSIM 0.80 against 0.17 for the mean image](docs/synthetic_before_after.png)
 
-*Synthetic demo: images shown (top) and reconstructions from held-out toy "scans" (bottom).*
+*Synthetic demo, drawn by `brainrecon train --synthetic` (seed 0): images shown, reconstructions from held-out toy "scans", and the mean-image baseline that defines "learning nothing". The images come from a re-run on newer library versions; against the [table below](#results-synthetic-data-only), SSIM (0.80) and identification (1.00) are the same, while MSE is 0.0080 instead of 0.0081 and PSNR 21.0 instead of 20.9 dB: the size of the drift between library versions with the same seed.*
 
 ## Where it comes from
 
@@ -31,7 +30,7 @@ and teammates, MIT), then deployed it with the course's SageMaker template. For 
   haemodynamic delay and scaled fMRI values as if they were pixels (÷255);
 - a real evaluation was added (held-out split by block, baseline, four metrics).
 
-## Key terms, one line each
+## Key terms
 
 | Term | What it means here |
 |---|---|
