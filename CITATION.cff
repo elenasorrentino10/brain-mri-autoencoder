@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "brain-mri-autoencoder: a residual encoder-decoder CNN that reconstructs seen images from single fMRI volumes, with Docker and SageMaker serving"
+type: software
+authors:
+  - family-names: Sorrentino
+    given-names: Elena
+version: 0.1.0
+date-released: 2026-12-01
+repository-code: "https://github.com/elenasorrentino10/brain-mri-autoencoder"
+license: MIT
+abstract: >-
+  Encoder-decoder CNN with residual connections that maps one fMRI volume to a
+  64x64 RGB image, with a reproducible data pipeline for OpenNeuro ds001506
+  (haemodynamic shift, per-voxel z-scoring, block-wise split), four metrics
+  against a mean-image baseline, and one Docker image that trains and serves
+  locally or on Amazon SageMaker. v0.1 reports results on synthetic data only.
+  Rewritten from a 2023-24 group project (UFS14, ITS Angelo Rizzoli); the network
+  layout follows the team notebook Image-Brain-Reconstuction (Stefano Carobene
+  and teammates, MIT).
+keywords:
+  - fMRI
+  - image reconstruction
+  - deep learning
+  - convolutional neural network
+  - neuroimaging
+  - Docker
+  - Amazon SageMaker
