@@ -20,7 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 tensorflow = ["tensorflow-cpu>=2.18"]
-jax = ["jax>=0.4.30"]
+jax = ["jax>=0.4.30", "scipy>=1.11"]  # recent jax no longer pulls scipy, which keras imports
 dev = ["pytest>=8"]
 
 [project.scripts]

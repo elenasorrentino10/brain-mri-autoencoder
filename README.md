@@ -116,7 +116,7 @@ TensorFlow may fail to install unless long paths are enabled, and the JAX backen
 
 ```bash
 pip install -e ".[tensorflow,dev]"      # or ".[jax,dev]"
-pytest -q                                # 20 tests, about a minute on CPU
+pytest -q                                # 20 tests in 4 files, about a minute on CPU
 
 # 1. synthetic demo, no download
 brainrecon train --synthetic --epochs 40 --base-filters 16 --out runs/synthetic
@@ -127,6 +127,14 @@ brainrecon download                                      # all shape runs, about
 brainrecon build-dataset --block-average --out data/processed/dataset.npz
 brainrecon train --data data/processed/dataset.npz --base-filters 32 --out runs/shapes
 ```
+
+**Test count.** 20 tests in 4 files: `test_data.py` (10), `test_metrics.py` (4),
+`test_model_and_serve.py` (4) and `test_openneuro.py` (2). The model and server tests need Keras
+plus a backend, so that file is guarded by `pytest.importorskip("keras")`. Without the
+`[tensorflow]` or `[jax]` extra, pytest skips the whole module at collection and reports
+`16 passed, 1 skipped`: the "1 skipped" is the module, not a single test. The same happens if
+Keras is installed but fails to import, so when you expect 20 and see a skip, run `pytest -rs` to
+print the reason. CI installs everything and runs all 20.
 
 Each training run writes `model.keras`, `metrics.json`, `history.json` and `before_after.png`.
 `--base-filters 64` gives the original widths (about 47 M parameters on 64×64×50 input: a GPU is advisable).
